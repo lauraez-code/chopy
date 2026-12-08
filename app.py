@@ -1,4 +1,5 @@
 import sqlite3 as sql
+from datetime import date, datetime
 
 conn = sql.connect("chopy.db")
 conn.row_factory = sql.Row
@@ -41,14 +42,14 @@ def login_loja(cpf_cnpj, senha):
     
 def cadastrar_cliente(ja_existe = False):
     
-    nome = input()
-    cpf = input()
-    senha = input()
-    email = input()
-    rua_cliente = input()
-    bairro_cliente = input()
-    cidade_cliente = input()
-    estado_cliente = input()
+    nome = input('\nNome: ')
+    cpf = input('CPF: ')
+    senha = input('Senha: ')
+    email = input('Email: ')
+    rua_cliente = input('Rua: ')
+    bairro_cliente = input('Bairro: ')
+    cidade_cliente = input('Cidade: ')
+    estado_cliente = input('Estado: ')
 
     cursor.execute('SELECT * FROM cliente')
     clientes = cursor.fetchall()
@@ -81,12 +82,12 @@ def salvar_cadastro_cliente(nome, cpf, email, senha, rua_cliente, bairro_cliente
 def cadastrar_loja(ja_existe = False):
     
     
-    nome = input()
-    cpf_cnpj = input()
-    senha = input()
-    data_cadastro = input()
-    cidade_origem = input()
-    estado_origem = input()
+    nome = input('\nNome: ')
+    cpf_cnpj = input('CPF/CNPJ: ')
+    senha = input('Senha: ')
+    data_cadastro = date.today()
+    cidade_origem = input('Cidade origem: ')
+    estado_origem = input('Estado origem: ')
 
     
     cursor.execute('SELECT * FROM loja')
@@ -102,7 +103,7 @@ def cadastrar_loja(ja_existe = False):
             pass
     
     if ja_existe == True:
-        return True
+        return None
 
     else:
         return (nome, cpf_cnpj, senha, data_cadastro, cidade_origem, estado_origem)
@@ -186,15 +187,16 @@ def achar_id_produto(produto):
 
 def fazer_pedido(cpf_cliente):
     
-    produto = input()
-    quantidade = input()
-    data_pedido = input()
-    forma_pagamento = input()
-    codigo_cupom = input()
+    produto = input('\nNome produto: ')
+    quantidade = int(input('Quantidade: '))
+    data_pedido = date.today()
+    forma_pagamento = input('Forma pagamento: ')
+    codigo_cupom = input('Código cupom (Digite "N" caso não tenha): ')
     
     id_produto = achar_id_produto(produto)
+    estoque = achar_estoque(id_produto)
 
-    tem_estoque = verificar_estoque(quantidade, id_produto)
+    tem_estoque = verificar_estoque(quantidade, estoque)
 
     cursor.execute('SELECT estoque FROM produto WHERE id = ?', (id_produto,))
 
@@ -202,19 +204,19 @@ def fazer_pedido(cpf_cliente):
 
         status = 'Entrega'
         valor_total = calcular_valor_pedido(id_produto, quantidade)
-        atualizar_estoque(id_produto, quantidade)
+        atualizar_estoque(id_produto, quantidade, estoque)
         
         if codigo_cupom == 'N':
-            codigo_cupom = []
+            codigo_cupom = None
 
         else:
             valor_desconto = calcular_desconto(codigo_cupom)
             valor_total -= valor_desconto
 
-        return data_pedido, valor_total, status, forma_pagamento, cpf_cliente, codigo_cupom
+        return data_pedido, valor_total, status, forma_pagamento, cpf_cliente, codigo_cupom, id_produto
 
     else:
-        return []
+        return None
 
 ##################################################################################################################
     
@@ -223,15 +225,19 @@ def salvar_pedido(data_pedido, valor_total, status, forma_pagamento, cpf_cliente
     cursor.execute("INSERT INTO pedido (data_pedido, valor_total, status, forma_pagamento, cpf_cliente, codigo_cupom) VALUES (?,?,?,?,?,?)",
         (data_pedido, valor_total, status, forma_pagamento, cpf_cliente, codigo_cupom))
     conn.commit()
+    
+    id_pedido = cursor.lastrowid
+    
+    return id_pedido
 
 ##################################################################################################################
 
 def cadastrar_produto(id_loja):
     
-    nome = input()
-    descricao = input()
-    preco = float(input())
-    estoque = int(input())
+    nome = input('\nNome: ')
+    descricao = input('Descrição: ')
+    preco = float(input('Preço: '))
+    estoque = int(input('Estoque: '))
 
     return (nome, descricao, preco, estoque, id_loja)
 
@@ -247,10 +253,10 @@ def salvar_cadastro_produto(nome, descricao, preco, estoque, id_loja):
 
 def cadastrar_cupom(id_loja):
 
-    codigo = input()
-    valor_min_gasto = float(input())
-    valor_desconto = float(input())
-    data_expiracao = input()
+    codigo = input('\nCódigo: ')
+    valor_min_gasto = float(input('Valor mínimo gasto: '))
+    valor_desconto = float(input('Valor desconto: '))
+    data_expiracao = input('Data expiração: ')
 
     ja_tem = False
 
@@ -332,6 +338,15 @@ def salvar_pedido_produto(id_pedido, id_produto):
     """, (id_pedido, id_produto))
 
     conn.commit()
-    print("Produto registrado no pedido!")
 
 ##################################################################################################################
+
+def salvar_pedido_cupom(id_pedido, codigo_cupom):
+    cursor.execute("""
+        INSERT INTO pedido_cupom
+        (id_pedido, codigo_cupom)
+        VALUES (?, ?)
+    """, (id_pedido, codigo_cupom))
+
+    conn.commit()
+
