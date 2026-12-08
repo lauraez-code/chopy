@@ -10,9 +10,10 @@ from app import (
     salvar_cadastro_produto,
     cadastrar_cupom,
     salvar_cupom,
-    achar_id_produto,
-    verificar_estoque,
-    calcular_valor_pedido
+    salvar_pedido,
+    salvar_pedido_produto,
+    fazer_pedido,
+    salvar_pedido_cupom
 )
 
 
@@ -21,7 +22,7 @@ def menu_principal():
     while True:
 
         print("\n========== CHOPY ==========")
-        print("1 - Cadastrar cliente")
+        print("1 - Criar Conta")
         print("2 - Cadastrar loja")
         print("3 - Login cliente")
         print("4 - Login loja")
@@ -34,15 +35,17 @@ def menu_principal():
             dados = cadastrar_cliente()
 
             if dados is not None:
-                salvar_cadastro_cliente(dados)
+                salvar_cadastro_cliente(dados[0], dados[1], dados[2], dados[3], dados[4], dados[5], dados[6], dados[7])
+                print("\nCadastro concluído com sucesso!")
 
         elif opcao == "2":
 
             dados = cadastrar_loja()
 
             if dados is not None:
-                salvar_cadastro_loja(dados)
-
+                salvar_cadastro_loja(dados[0], dados[1], dados[2], dados[3], dados[4], dados[5])
+                print("\nCadastro concluído com sucesso!")
+                
         elif opcao == "3":
 
             email = input("E-mail: ")
@@ -88,41 +91,18 @@ def menu_cliente(cpf):
         opcao = input("\nEscolha: ")
 
         if opcao == "1":
-
-            nome = input("Nome do produto: ")
-
-            try:
-                quantidade = int(input("Quantidade: "))
-            except ValueError:
-                print("Digite uma quantidade válida!")
-                continue
-
-            if quantidade <= 0:
-                print("A quantidade deve ser maior que zero!")
-                continue
-
-            id_produto = achar_id_produto(nome)
-
-            if id_produto is None:
-                print("Produto não encontrado!")
-                continue
-
-            if verificar_estoque(quantidade, id_produto):
-
-                valor = calcular_valor_pedido(
-                    id_produto,
-                    quantidade
-                )
-
-                print("\nProduto encontrado!")
-                print("Valor total: R$", valor)
-
-                print(
-                    "\nEsta opção apenas consulta o valor. "
-                    "O salvamento do pedido deve ser conectado "
-                    "às funções de pedido do app.py."
-                )
-
+            
+            dados = fazer_pedido(cpf)
+            
+            if dados is not None:
+                
+                print("\nPedido concluído com sucesso!")
+                print(f"\nValor total: R${dados[1]},00")
+                id_pedido = salvar_pedido(dados[0], dados[1], dados[2], dados[3], dados[4], dados[5])
+                
+                salvar_pedido_produto(id_pedido, dados[6])
+                salvar_pedido_cupom(id_pedido, dados[5])
+                
             else:
                 print("Estoque insuficiente!")
 
@@ -149,14 +129,15 @@ def menu_loja(id_loja):
             dados = cadastrar_produto(id_loja)
 
             if dados is not None:
-                salvar_cadastro_produto(dados)
+                salvar_cadastro_produto(dados[0], dados[1], dados[2], dados[3], dados[4])
+                print("\nProduto cadastrado com sucesso!")
 
         elif opcao == "2":
 
             dados = cadastrar_cupom(id_loja)
 
             if dados is not None:
-                salvar_cupom(dados)
+                salvar_cupom(dados[0], dados[1], dados[2], dados[3], dados[4])
 
         elif opcao == "0":
             break
