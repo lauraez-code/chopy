@@ -1,34 +1,50 @@
 import sqlite3 as sql
 
-conn = sql.connect("chopy_db")
-cursor = conn.execute()
-    
+conn = sql.connect("chopy.db")
+conn.row_factory = sql.Row
 
-def login (email, senha, tem = False):
+cursor = conn.cursor()
+    
+##################################################################################################################
 
-    cursor.execute('SELECT * FROM cliente')
-    clientes = cursor.fetchall()
+def login_cliente(email, senha):
+
+    cursor.execute("""
+        SELECT * FROM cliente
+        WHERE email = ? AND senha = ?
+    """, (email, senha))
+
+    cliente = cursor.fetchone()
+
+    if cliente:
+        return cliente['cpf']
+
+    return None
+
+##################################################################################################################
+def login_loja(cpf_cnpj, senha):
     
-    for i in clientes:
-        
-        if i['email'] == email and i['senha'] == senha:
-            tem = True
-            break
-            
-        
-        else:
-            pass
-    
-    if tem == True:
-        return True
-    else:
-        return False    
+    cursor.execute("""
+        SELECT * FROM loja
+        WHERE cpf_cnpj = ? AND senha = ?
+    """, (cpf_cnpj, senha))
+
+    lojas = cursor.fetchone()
+
+    if lojas:
+        return lojas['id']
+
+    return []
+
+##################################################################################################################
+
     
 def cadastrar_cliente(ja_existe = False):
     
     nome = input()
     cpf = input()
     senha = input()
+    email = input()
     rua_cliente = input()
     bairro_cliente = input()
     cidade_cliente = input()
@@ -50,13 +66,17 @@ def cadastrar_cliente(ja_existe = False):
         return []
 
     else:
-        return (nome, cpf, senha, rua_cliente, bairro_cliente, cidade_cliente, estado_cliente)
+        return (nome, cpf,  email, senha, rua_cliente, bairro_cliente, cidade_cliente, estado_cliente)
+
+##################################################################################################################
     
-def salvar_cadastro_cliente(nome, cpf, senha, rua_cliente, bairro_cliente, cidade_cliente, estado_cliente):
+def salvar_cadastro_cliente(nome, cpf, email, senha, rua_cliente, bairro_cliente, cidade_cliente, estado_cliente):
     
-    cursor("INSERT INTO cliente (nome, cpf, senha, rua_cliente, bairro_cliente, cidade_cliente, estado_cliente) VALUES (?,?,?,?,?,?,?)",
-            nome, cpf, senha, rua_cliente, bairro_cliente, cidade_cliente, estado_cliente)
+    cursor.execute("INSERT INTO cliente (nome, cpf, email, senha, rua_cliente, bairro_cliente, cidade_cliente, estado_cliente) VALUES (?,?,?,?,?,?,?,?)",
+            (nome, cpf, email, senha, rua_cliente, bairro_cliente, cidade_cliente, estado_cliente))
     conn.commit()
+
+##################################################################################################################
 
 def cadastrar_loja(ja_existe = False):
     
@@ -86,36 +106,56 @@ def cadastrar_loja(ja_existe = False):
 
     else:
         return (nome, cpf_cnpj, senha, data_cadastro, cidade_origem, estado_origem)
+
+##################################################################################################################
     
 def salvar_cadastro_loja(nome, cpf_cnpj, senha, data_cadastro, cidade_origem, estado_origem):
     
-    cursor.execute("INSERT INTO cliente (nome, cpf_cnpj, senha, data_cadastro, cidade_origem, estado_origem) VALUES (?,?,?,?,?,?)",
-                nome, cpf_cnpj, senha, data_cadastro, cidade_origem, estado_origem)
+    cursor.execute("INSERT INTO loja (nome, cpf_cnpj, senha, data_cadastro, cidade_origem, estado_origem) VALUES (?,?,?,?,?,?)",
+                (nome, cpf_cnpj, senha, data_cadastro, cidade_origem, estado_origem))
     conn.commit()
+
+##################################################################################################################
 
 def calcular_valor_pedido(id_produto, quantidade):
     
-    cursor.execute('SELECT * FROM produto')
-    produtos = cursor.fetchall()
-    
-    for i in produtos:
-        if i['id'] == id_produto:
-            preco = i['preco']
-            estoque = i['estoque']
-            break
-        else:
-            pass
-    
-        if estoque >= quantidade:
-            valor_pedido = quantidade * preco
-            return (valor_pedido)
-        
-        else:
-            return []
+    cursor.execute('SELECT preco FROM produto WHERE id = ?', (id_produto,))
+    preco = cursor.fetchone()
+
+    valor_pedido = quantidade * preco['preco']
+
+    return valor_pedido
+
+##################################################################################################################
+
+def achar_estoque(id_produto):
+
+    cursor.execute('SELECT estoque FROM produto WHERE id = ?', (id_produto,))
+    estoque = cursor.fetchone()
+
+    if estoque is None:
+        return None
+
+    else:
+        return estoque['estoque']
+
+##################################################################################################################
+
+
+def verificar_estoque(quantidade, estoque):
+
+    if quantidade > estoque:
+        return False
+
+    else:
+        return True
+
+##################################################################################################################
 
 def calcular_desconto(codigo_cupom, tem_cupom = False):
 
-    cupons = cursor.fetchall('cupom')
+    cursor.execute('SELECT * FROM cupom')
+    cupons = cursor.fetchall()
 
     for i in cupons:
 
@@ -132,46 +172,19 @@ def calcular_desconto(codigo_cupom, tem_cupom = False):
     else:
         return []
 
+##################################################################################################################
+
 def achar_id_produto(produto):
-    
-    produtos = cursor.fetchall('pedido')
-    
-    for i in produtos:
-        
-        if i['nome'] == produto:
-            id_produto = i['id']
-            tem = True
-            break
-        else:
-            pass
-    
-    if tem == True:
-        return (id_produto)
-    
-    else:
-        return []
 
-def verificar_estoque(quantidade, id_produto):
+    cursor.execute('SELECT id FROM produto WHERE nome = ?',(produto,))
 
-    tem_estoque = False
-    produtos = cursor.fetchall('produto')
+    id_produto = cursor.fetchone()
 
-    for i in produtos:
-        if i['id'] == id_produto:
-            if i['estoque'] >= quantidade:
-                tem_estoque = True
-            else:
-                pass
-        else:
-            pass
+    return id_produto['id']
 
-    if tem_estoque == True:
-        return True
+##################################################################################################################
 
-    else:
-        return False
-    
-def fazer_pedido(id_cliente):
+def fazer_pedido(cpf_cliente):
     
     produto = input()
     quantidade = input()
@@ -183,44 +196,60 @@ def fazer_pedido(id_cliente):
 
     tem_estoque = verificar_estoque(quantidade, id_produto)
 
+    cursor.execute('SELECT estoque FROM produto WHERE id = ?', (id_produto,))
+
     if tem_estoque == True:
 
         status = 'Entrega'
         valor_total = calcular_valor_pedido(id_produto, quantidade)
+        atualizar_estoque(id_produto, quantidade)
         
         if codigo_cupom == 'N':
-            pass
+            codigo_cupom = []
 
         else:
             valor_desconto = calcular_desconto(codigo_cupom)
             valor_total -= valor_desconto
 
-        return data_pedido, valor_total, status, forma_pagamento, id_cliente
+        return data_pedido, valor_total, status, forma_pagamento, cpf_cliente, codigo_cupom
 
     else:
         return []
+
+##################################################################################################################
     
-def salvar_pedido(data_pedido, valor_total, status, forma_pagamento, id_cliente):
+def salvar_pedido(data_pedido, valor_total, status, forma_pagamento, cpf_cliente, codigo_cupom):
     
-    cursor.execute("INSERT INTO pedido (data_pedido, valor_total, status, forma_pagamento, id_cliente) VALUES (?,?,?,?,?)",
-        data_pedido, valor_total, status, forma_pagamento, id_cliente)
+    cursor.execute("INSERT INTO pedido (data_pedido, valor_total, status, forma_pagamento, cpf_cliente, codigo_cupom) VALUES (?,?,?,?,?,?)",
+        (data_pedido, valor_total, status, forma_pagamento, cpf_cliente, codigo_cupom))
+    conn.commit()
+
+##################################################################################################################
 
 def cadastrar_produto(id_loja):
     
     nome = input()
     descricao = input()
-    preco = input()
-    estoque =input()
+    preco = float(input())
+    estoque = int(input())
+
+    return (nome, descricao, preco, estoque, id_loja)
+
+##################################################################################################################
+
+def salvar_cadastro_produto(nome, descricao, preco, estoque, id_loja):
 
     cursor.execute("INSERT INTO produto (nome, descricao, preco, estoque, id_loja) VALUES (?,?,?,?,?)",
-        nome, descricao, preco, estoque, id_loja)
+        (nome, descricao, preco, estoque, id_loja))
     conn.commit()
 
-def cadastrar_cupom():
+##################################################################################################################
+
+def cadastrar_cupom(id_loja):
 
     codigo = input()
-    valor_min_gasto = input()
-    valor_desconto = input()
+    valor_min_gasto = float(input())
+    valor_desconto = float(input())
     data_expiracao = input()
 
     ja_tem = False
@@ -237,11 +266,72 @@ def cadastrar_cupom():
     if ja_tem == True:
         return []
     else:
-        return (codigo, valor_min_gasto, valor_desconto, data_expiracao)
+        return (codigo, valor_min_gasto, valor_desconto, data_expiracao, id_loja)
+    
+##################################################################################################################
 
 
-def salvar_cupom(codigo, valor_min_gasto, valor_desconto, data_expiracao):
+def salvar_cupom(codigo, valor_min_gasto, valor_desconto, data_expiracao, id_loja):
 
-    cursor("INSERT INTO cupom (codigo, valor_min_gasto, valor_desconto, data_expiracao) VALUES (?,?,?,?)", 
-           codigo, valor_min_gasto, valor_desconto, data_expiracao)    
+    cursor.execute("INSERT INTO cupom (codigo, valor_min_gasto, valor_desconto, data_expiracao, id_loja) VALUES (?,?,?,?,?)", 
+           (codigo, valor_min_gasto, valor_desconto, data_expiracao, id_loja))
+    conn.commit()
 
+##################################################################################################################
+
+def atualizar_estoque(id_produto, quantidade, estoque):
+
+    estoque = estoque - quantidade
+
+    cursor.execute('UPDATE produto SET estoque = ? WHERE id = ?', (estoque, id_produto,))
+    conn.commit()
+
+##################################################################################################################
+
+def verificar_cupom(codigo):
+
+    cursor.execute('SELECT * FROM cupom WHERE codigo = ?', (codigo,))
+
+    cupom = cursor.fetchone()
+
+    if cupom is not None:
+        return (cupom[0], cupom[1], cupom[2], cupom[3], cupom[4])
+
+    else: return None
+
+##################################################################################################################
+
+from datetime import date, datetime
+
+def verificar_validade_cupom(cupom):
+    data_expiracao = datetime.strptime(
+        cupom[3], "%d/%m/%Y"
+    ).date()
+
+    if data_expiracao < date.today():
+        return False
+
+    else:
+        return True
+
+##################################################################################################################
+
+def verificar_valor_minimo(cupom, valor_total):
+    if valor_total >= cupom[1]:
+        return True
+
+    return False
+
+##################################################################################################################
+
+def salvar_pedido_produto(id_pedido, id_produto):
+    cursor.execute("""
+        INSERT INTO pedido_produto
+        (id_pedido, id_produto)
+        VALUES (?, ?)
+    """, (id_pedido, id_produto))
+
+    conn.commit()
+    print("Produto registrado no pedido!")
+
+##################################################################################################################
