@@ -13,7 +13,8 @@ from app import (
     salvar_pedido,
     salvar_pedido_produto,
     fazer_pedido,
-    salvar_pedido_cupom
+    salvar_pedido_cupom,
+    mostrar_produtos
 )
 
 
@@ -91,7 +92,8 @@ def menu_cliente(cpf):
         opcao = input("\nEscolha: ")
 
         if opcao == "1":
-            
+
+            mostrar_produtos()
             dados = fazer_pedido(cpf)
             
             if dados is not None:
