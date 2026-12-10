@@ -350,3 +350,20 @@ def salvar_pedido_cupom(id_pedido, codigo_cupom):
 
     conn.commit()
 
+##################################################################################################################
+
+def mostrar_produtos():
+
+    cursor.execute ('SELECT * FROM produto')
+
+    produtos = cursor.fetchall()
+
+    print("==================================")
+    print("\n>> Produtos disponíveis:")
+    for i in produtos:
+
+        print(f'\n{i['nome']}')
+
+        print(f'\n>> R${i['preco']},00')
+        print(f'Descrição: {i['descricao']}')
+        print("==================================")
